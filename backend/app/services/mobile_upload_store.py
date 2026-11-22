@@ -9,11 +9,11 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from uuid import UUID
 
-from app.services.forensic.pipeline import analyze_screenshot
 from app.services.supabase_store import save_case
 
 log = logging.getLogger(__name__)
 BUCKET = "mobile-evidence"
+ALLOWED_UPLOAD_TYPES = {"image/png", "image/jpeg", "image/webp", "image/bmp"}
 
 
 def _credentials() -> tuple[str, str]:
@@ -36,8 +36,15 @@ def _request(path: str, key: str, method: str = "GET", body: bytes | None = None
     if extra_headers:
         headers.update(extra_headers)
     request = Request(f"{url}{path}", data=body, headers=headers, method=method)
-    with urlopen(request, timeout=20) as response:
-        return response.read()
+    try:
+        with urlopen(request, timeout=20) as response:
+            return response.read()
+    except HTTPError as exc:
+        # Storage's response body identifies path, auth, and object-state errors;
+        # include it in server logs while keeping public API errors generic.
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        log.warning("Supabase Storage %s failed for %s: HTTP %s %s", method, path, exc.code, detail)
+        raise
 
 
 async def save_mobile_image(session_id: UUID, filename: str, content: bytes) -> bool:
@@ -67,6 +74,34 @@ async def save_mobile_image(session_id: UUID, filename: str, content: bytes) -> 
     except Exception:
         log.exception("Could not queue private mobile evidence")
         return False
+
+
+async def create_signed_upload(session_id: UUID, filename: str) -> dict:
+    """Create a short-lived, one-object upload token so browsers bypass Vercel's body limit."""
+    safe_name = filename.rsplit("/", 1)[-1].rsplit("\\", 1)[-1][:255] or "screenshot.png"
+    path = f"{session_id}/evidence"
+
+    def create() -> dict:
+        _, key = _credentials()
+        _cleanup_expired(key)
+        encoded_path = quote(path, safe="/")
+        signed = json.loads(_request(
+            f"/storage/v1/object/upload/sign/{BUCKET}/{encoded_path}", key, "POST",
+            b"{}", "application/json",
+        ))
+        row = {
+            "session_id": str(session_id),
+            "filename": safe_name,
+            "storage_path": path,
+            "consumed_at": None,
+        }
+        _request(
+            "/rest/v1/mobile_uploads?on_conflict=session_id", key, "POST",
+            json.dumps(row).encode(), "application/json", "resolution=merge-duplicates,return=minimal",
+        )
+        return {"path": path, "token": signed["token"]}
+
+    return await asyncio.to_thread(create)
 
 
 async def delete_mobile_image(session_id: UUID) -> None:
@@ -107,6 +142,7 @@ async def consume_mobile_upload(session_id: UUID) -> dict | None:
         if not row or content is None:
             return None
 
+        from app.services.forensic.pipeline import analyze_screenshot
         report = analyze_screenshot(content, filename=row["filename"])
         await save_case(report, "mobile_upload")
 

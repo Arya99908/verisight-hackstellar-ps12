@@ -9,6 +9,7 @@ import {
   Layers,
   FileCheck,
 } from "lucide-react";
+import { verdictLabel } from "../services/verdictLabel";
 import { ForensicAnalysisReport } from "../types/forensic";
 
 interface ForensicReportModalProps {
@@ -22,6 +23,15 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
   onClose,
   report,
 }) => {
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !report) return null;
 
   const {
@@ -31,7 +41,6 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
     image_width,
     image_height,
     overall_tamper_score,
-    confidence_score,
     verdict,
     channel_detected,
     layer1,
@@ -83,15 +92,14 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
             <div>
               <div className="flex items-center space-x-2">
                 <span className="font-bold text-xl tracking-wider text-[#f1f5f9] print:text-black">
-                  VERISIGHT FORENSIC AUDIT DOSSIER
+                  VERISIGHT SCREENSHOT REVIEW SUMMARY
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 print:border-black print:bg-gray-100 print:text-black">
-                  OFFICIAL AUDIT REPORT
+                  HEURISTIC REVIEW
                 </span>
               </div>
               <p className="text-xs text-[#94a3b8] print:text-gray-600 mt-1">
-                Multi-Layer Digital Screenshot Verification & Splicing
-                Investigation Platform
+                Multi-layer image review cues. This summary does not verify payment status or image authenticity.
               </p>
             </div>
             <div className="text-right font-mono text-[11px] text-[#94a3b8] print:text-gray-700 space-y-0.5">
@@ -109,9 +117,9 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
               </div>
               <div>
                 <strong className="text-[#f1f5f9] print:text-black">
-                  Standard:
+                  Method:
                 </strong>{" "}
-                ISO/IEC 27037 Digital Evidence
+                Heuristic image review; not a payment verification
               </div>
             </div>
           </div>
@@ -120,31 +128,29 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
           <div className="grid grid-cols-2 gap-4">
             <div className="p-4 rounded-xl border border-[#1e293b] print:border-gray-300 bg-[#070b14] print:bg-gray-50 space-y-2">
               <span className="text-[10px] font-mono text-[#64748b] print:text-gray-500 uppercase tracking-wider">
-                Investigative Determination
+                Heuristic triage label
               </span>
               <div className="text-xl font-bold font-mono tracking-wide">
                 <span
                   className={
-                    verdict === "AUTHENTIC_VERIFIED"
-                      ? "text-emerald-400 print:text-emerald-700"
-                      : verdict === "SUSPICIOUS_ANOMALIES"
-                        ? "text-amber-400 print:text-amber-700"
-                        : "text-rose-400 print:text-rose-700"
+                    verdict === "CORROBORATED_ANOMALIES"
+                      ? "text-rose-300 print:text-rose-700"
+                      : verdict === "REVIEW_REQUIRED"
+                        ? "text-amber-300 print:text-amber-700"
+                        : "text-amber-300 print:text-amber-700"
                   }
                 >
-                  {verdict.replace(/_/g, " ")}
+                  {verdictLabel(verdict)}
                 </span>
               </div>
               <div className="text-xs text-[#94a3b8] print:text-gray-700">
-                Overall Tamper Score:{" "}
-                <strong>{overall_tamper_score.toFixed(1)}%</strong> | Calibrated
-                Confidence: <strong>{confidence_score.toFixed(1)}%</strong>
+                Heuristic points: <strong>{overall_tamper_score.toFixed(1)} (not a probability)</strong> | Calibrated confidence: <strong>Unavailable</strong>
               </div>
             </div>
 
             <div className="p-4 rounded-xl border border-[#1e293b] print:border-gray-300 bg-[#070b14] print:bg-gray-50 space-y-1.5 font-mono text-xs">
               <span className="text-[10px] text-[#64748b] print:text-gray-500 uppercase tracking-wider block">
-                Evidence Custody Hashes
+                Uploaded File Fingerprint
               </span>
               <div
                 className="truncate text-[#94a3b8] print:text-gray-700"
@@ -163,15 +169,15 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
                 ({layer3.viewport_aspect_ratio})
               </div>
               <div className="text-[#94a3b8] print:text-gray-700">
-                Inferred Carrier: <strong>{channel_detected}</strong>
+                Image profile cue: <strong>{channel_detected}</strong>
               </div>
             </div>
           </div>
 
-          {/* Section 2: 4-Layer Evidentiary Matrix */}
+          {/* Section 2: Forensic Checks */}
           <div className="space-y-2">
             <h4 className="font-bold text-xs uppercase font-mono tracking-wider text-[#94a3b8] print:text-gray-700">
-              4-Layer Forensic Measurement Breakdown
+              Forensic Measurement Breakdown (Heuristic)
             </h4>
             <div className="border border-[#1e293b] print:border-gray-300 rounded-xl overflow-hidden">
               <table className="w-full text-left text-xs font-mono">
@@ -180,7 +186,7 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
                     <th className="p-2.5">Layer</th>
                     <th className="p-2.5">Forensic Domain</th>
                     <th className="p-2.5">Key Deterministic Metrics</th>
-                    <th className="p-2.5 text-right">Risk Score</th>
+                    <th className="p-2.5 text-right">Signal Score</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1e293b] print:divide-gray-300 text-[#94a3b8] print:text-gray-800">
@@ -192,12 +198,12 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
                       Physical Signal & Wavelet Noise
                     </td>
                     <td className="p-2.5">
-                      ELA Score: {layer1.ela_score.toFixed(1)}% | Wavelet db4
-                      Noise: {layer1.wavelet_noise_score.toFixed(1)}% | Clones:{" "}
+                      ELA cue: {layer1.ela_score.toFixed(1)} | Wavelet db4
+                      noise cue: {layer1.wavelet_noise_score.toFixed(1)} | Clones:{" "}
                       {layer1.clone_count}
                     </td>
                     <td className="p-2.5 text-right font-bold text-sky-400 print:text-black">
-                      {layer1.layer_score.toFixed(1)}%
+                      {layer1.layer_score.toFixed(1)}
                     </td>
                   </tr>
                   <tr>
@@ -205,16 +211,16 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
                       L2
                     </td>
                     <td className="p-2.5 text-[#f1f5f9] print:text-black font-semibold">
-                      Typography & Geometry
+                      Text-like Region Geometry
                     </td>
                     <td className="p-2.5">
-                      Max Laser Drift: +
+                      Max region baseline deviation: +
                       {layer2.max_baseline_drift_px.toFixed(1)}px | CIELAB ΔE:{" "}
-                      {layer2.max_delta_e.toFixed(1)} | Rows Audited:{" "}
+                      {layer2.max_delta_e.toFixed(1)} | Candidate rows:{" "}
                       {layer2.lasers.length}
                     </td>
                     <td className="p-2.5 text-right font-bold text-rose-400 print:text-black">
-                      {layer2.layer_score.toFixed(1)}%
+                      {layer2.layer_score.toFixed(1)}
                     </td>
                   </tr>
                   <tr>
@@ -227,13 +233,14 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
                     <td className="p-2.5">
                       Viewport Match:{" "}
                       {layer3.is_non_native_viewport ? "Non-Native" : "Native"}{" "}
-                      | Temporal Paradox:{" "}
-                      {layer3.clock_paradox_detected ? "DRIFT DETECTED" : "OK"}{" "}
-                      | UPI UTR:{" "}
-                      {layer3.upi_utr_valid === false ? "INVALID" : "VALID"}
+                      | Time check:{" "}
+                      {layer3.clock_paradox_detected ? "CONFLICT" : layer2.details.ocr_mode === "OFFLINE_COMPONENTS_ONLY" ? "NOT CHECKED" : "NO CONFLICT FOUND"}{" "}
+                      | Reference format:{" "}
+                      {layer3.upi_utr_valid == null ? "NOT CHECKED" : layer3.upi_utr_valid ? "FORMAT MATCH" : "REVIEW"}{" "}
+                      | QR codes: {layer3.details.qr_inspection?.decoded_count ?? 0} decoded
                     </td>
                     <td className="p-2.5 text-right font-bold text-purple-400 print:text-black">
-                      {layer3.layer_score.toFixed(1)}%
+                      {layer3.layer_score.toFixed(1)}
                     </td>
                   </tr>
                   <tr>
@@ -241,16 +248,16 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
                       L4
                     </td>
                     <td className="p-2.5 text-[#f1f5f9] print:text-black font-semibold">
-                      Spatial Ensemble Synergy
+                      Heuristic Evidence Combination
                     </td>
                     <td className="p-2.5">
-                      Multiplier:{" "}
+                      Overlapping indicators:{" "}
                       {synergy.synergy_multiplier_applied
-                        ? `Active (x${synergy.multiplier_factor})`
-                        : "1.0x (No Spatial Overlap)"}
+                        ? "Found in highlighted region"
+                        : "None found"}
                     </td>
                     <td className="p-2.5 text-right font-bold text-amber-400 print:text-black">
-                      {layer4.layer_score.toFixed(1)}%
+                      {layer4.layer_score.toFixed(1)}
                     </td>
                   </tr>
                 </tbody>
@@ -290,14 +297,11 @@ export const ForensicReportModal: React.FC<ForensicReportModalProps> = ({
 
           {/* Section 4: Legal & Scientific Disclaimer */}
           <div className="p-3.5 rounded-xl border border-[#1e293b] print:border-gray-300 bg-[#070b14] print:bg-gray-100 text-[11px] text-[#64748b] print:text-gray-600 leading-relaxed">
-            <strong>Scientific & Evidentiary Disclaimer:</strong> VeriSight
-            produces deterministic, mathematically reproducible forensic
-            indicators across pixel signal distributions, sub-pixel typography
-            alignment, and metadata consistency. However, digital image analysis
-            alone cannot definitively confirm or deny whether a financial
-            transaction occurred on the banking settlement network. This dossier
-            constitutes technical investigative assistance and should be
-            cross-referenced with bank core ledger records.
+            <strong>Analyzer limitation:</strong> This report summarizes deterministic image heuristics.
+            No trained or calibrated authenticity classifier is deployed, visible screenshot text is not OCR-read,
+            and no payment provider or bank was queried. Scores are not probabilities and accuracy has not been
+            established. SHA-256 fingerprints the uploaded bytes; it does not prove chain of custody. Confirm
+            payment status with the participating payment app or bank.
           </div>
         </div>
       </div>

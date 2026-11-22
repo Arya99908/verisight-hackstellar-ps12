@@ -3,7 +3,6 @@ import {
   Camera,
   Upload,
   CheckCircle2,
-  ShieldAlert,
   Loader2,
   ArrowRight,
 } from "lucide-react";
@@ -17,8 +16,9 @@ export const MobileUploadView: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || !e.target.files[0]) return;
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
 
     setIsUploading(true);
     setErrorMsg(null);
@@ -39,9 +39,11 @@ export const MobileUploadView: React.FC = () => {
       {/* Mobile Top Header */}
       <div className="w-full flex items-center justify-between border-b border-[#1e293b] pb-4">
         <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center">
-            <ShieldAlert className="w-4 h-4 text-white" />
-          </div>
+          <img
+            src="/verisight-logo.jpeg"
+            alt="VeriSight logo"
+            className="w-8 h-8 rounded-lg object-contain"
+          />
           <div>
             <h1 className="font-bold text-sm tracking-wide bg-gradient-to-r from-sky-400 to-purple-400 bg-clip-text text-transparent">
               VERISIGHT
@@ -52,7 +54,7 @@ export const MobileUploadView: React.FC = () => {
           </div>
         </div>
         <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
-          CONNECTED
+          PAIRED SESSION
         </span>
       </div>
 
@@ -68,8 +70,9 @@ export const MobileUploadView: React.FC = () => {
                 Evidence Transmitted!
               </h2>
               <p className="text-xs text-[#94a3b8] max-w-xs mx-auto">
-                Your screenshot was securely queued for the paired desktop
-                workbench. Switch back there to view its 4-layer investigation.
+                Your screenshot was queued for the paired desktop workbench.
+                Switch back to review its heuristic image cues. This does not
+                verify image authenticity or payment settlement.
               </p>
             </div>
             <button
@@ -90,9 +93,9 @@ export const MobileUploadView: React.FC = () => {
                 Live Stage Judge Capture
               </h2>
               <p className="text-xs text-[#94a3b8] leading-relaxed">
-                Take a photo or choose any digital payment screenshot from your
-                phone to run real-time forensic tamper analysis on the stage
-                screen.
+                Take a photo or choose an image from your phone for a quick
+                heuristic review of visual and metadata cues. It cannot prove
+                whether an image was edited or whether a payment settled.
               </p>
             </div>
 
@@ -100,8 +103,7 @@ export const MobileUploadView: React.FC = () => {
               type="file"
               ref={fileInputRef}
               onChange={handleFile}
-              accept="image/*"
-              capture="environment"
+              accept="image/png,image/jpeg,image/webp,image/bmp,.png,.jpg,.jpeg,.webp,.bmp"
               className="hidden"
             />
 

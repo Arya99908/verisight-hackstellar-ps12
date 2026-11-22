@@ -33,7 +33,7 @@ def test_clean_ensemble_calibration():
         bounding_boxes=[]
     )
     l3 = Layer3MetadataResult(
-        channel_detected="Lossless PNG (Native Capture)",
+        channel_detected="PNG container (capture source unknown)",
         is_whatsapp_laundered=False,
         exif_stripped=False,
         software_signature=None,
@@ -54,8 +54,8 @@ def test_clean_ensemble_calibration():
     final_score, confidence, verdict, synergy, findings, all_boxes = calibrate_ensemble(l1, l2, l3, l4)
 
     assert final_score < 25.0
-    assert "AUTHENTIC" in verdict
-    assert not synergy.synergy_multiplier_applied
+    assert verdict == "INCONCLUSIVE"
+    assert not synergy.region_overlap_found
 
 
 def test_cross_layer_spatial_iou_synergy():
@@ -64,13 +64,13 @@ def test_cross_layer_spatial_iou_synergy():
         x=200, y=400, width=150, height=50,
         label="ELA Inconsistency Patch",
         layer=1,
-        anomaly_type="ELA_LOCAL_VARIANCE_OUTLIER"
+        anomaly_type="CLONED_PIXEL_REGION_DETECTED"
     )
     box2 = BoundingBox(
         x=210, y=405, width=140, height=45,
         label="Spliced Amount (Laser Drift)",
         layer=2,
-        anomaly_type="CRITICAL_BASELINE_DRIFT"
+        anomaly_type="SUBPIXEL_BASELINE_DRIFT"
     )
 
     l1 = Layer1SignalResult(
@@ -78,8 +78,8 @@ def test_cross_layer_spatial_iou_synergy():
         ela_b64="",
         wavelet_noise_score=78.0,
         wavelet_noise_b64="",
-        clone_detected=False,
-        clone_count=0,
+        clone_detected=True,
+        clone_count=55,
         clone_b64="",
         anomalous_blocks_count=5,
         layer_score=82.0,
@@ -97,8 +97,8 @@ def test_cross_layer_spatial_iou_synergy():
             y_baseline=440.0,
             tokens_count=3,
             delta_y_max=3.4,
-            is_tampered=True,
-            status="CRITICAL_RED"
+            is_alignment_outlier=True,
+            status="REVIEW_CUE"
         )],
         bounding_boxes=[box2]
     )
@@ -119,10 +119,9 @@ def test_cross_layer_spatial_iou_synergy():
 
     final_score, confidence, verdict, synergy, findings, all_boxes = calibrate_ensemble(l1, l2, l3, l4)
 
-    # IoU synergy multiplier should trigger!
-    assert synergy.synergy_multiplier_applied is True
-    assert synergy.multiplier_factor == 1.35
-    assert synergy.primary_forgery_locus is not None
-    assert final_score >= 80.0
-    assert "MANIPULATED" in verdict or "SUSPICIOUS" in verdict
+    # Strong, overlapping indicators should localize a corroborated anomaly.
+    assert synergy.region_overlap_found is True
+    assert synergy.primary_review_locus is not None
+    assert final_score >= 72.0
+    assert verdict == "CORROBORATED_ANOMALIES"
     assert len(findings) > 0

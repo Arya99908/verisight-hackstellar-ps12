@@ -12,7 +12,8 @@ class BoundingBox(BaseModel):
     height: int
     points: list[list[int]] | None = None
     label: str
-    confidence: float = 1.0
+    # None until region-level confidence is calibrated against representative data.
+    confidence: float | None = None
     layer: int
     anomaly_type: str
     details: dict[str, Any] | None = None
@@ -23,8 +24,8 @@ class BaselineLaser(BaseModel):
     slope: float = 0.0
     tokens_count: int
     delta_y_max: float
-    is_tampered: bool
-    status: str  # "ALIGNED_CYAN" or "CRITICAL_RED"
+    is_alignment_outlier: bool
+    status: str  # "BASELINE_REFERENCE" or "REVIEW_CUE"
     callout_text: str | None = None
     token_indices: list[int] = Field(default_factory=list)
     x_start: int | None = None
@@ -80,10 +81,21 @@ class Layer4SemanticResult(BaseModel):
     findings: list[str] = Field(default_factory=list)
     details: dict[str, Any] = Field(default_factory=dict)
 
+class AIOriginSignal(BaseModel):
+    id: str
+    label: str
+    status: str
+    evidence: str
+    limitation: str
+
+class AIOriginSignals(BaseModel):
+    classifier_available: bool = False
+    summary: str
+    signals: list[AIOriginSignal] = Field(default_factory=list)
+
 class CrossLayerSynergy(BaseModel):
-    synergy_multiplier_applied: bool = False
-    multiplier_factor: float = 1.0
-    primary_forgery_locus: BoundingBox | None = None
+    region_overlap_found: bool = False
+    primary_review_locus: BoundingBox | None = None
     synergy_explanation: str = "No cross-layer anomaly alignment detected."
 
 class ForensicFinding(BaseModel):
@@ -103,13 +115,18 @@ class ForensicAnalysisReport(BaseModel):
     image_width: int
     image_height: int
     overall_tamper_score: float
-    confidence_score: float
-    verdict: str  # "AUTHENTIC_VERIFIED", "SUSPICIOUS_ANOMALIES", "MANIPULATED_FORGERY"
+    confidence_score: float | None = None
+    verdict: str  # INCONCLUSIVE, REVIEW_REQUIRED, or CORROBORATED_ANOMALIES
     channel_detected: str
     layer1: Layer1SignalResult
     layer2: Layer2GeometryResult
     layer3: Layer3MetadataResult
     layer4: Layer4SemanticResult
+    ai_origin: AIOriginSignals = Field(
+        default_factory=lambda: AIOriginSignals(
+            summary="AI-origin indicators are unavailable for this report."
+        )
+    )
     synergy: CrossLayerSynergy
     findings: list[ForensicFinding] = Field(default_factory=list)
     all_bounding_boxes: list[BoundingBox] = Field(default_factory=list)

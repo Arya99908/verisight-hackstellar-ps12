@@ -26,6 +26,9 @@ from app.services.forensic.pixel_analysis.wavelet_noise import (
     run_wavelet_noise_analysis,
 )
 from app.services.forensic.provenance.c2pa_inspector import inspect_c2pa_provenance
+from app.services.forensic.provenance.ai_origin_signals import inspect_ai_origin_signals
+from app.services.forensic.intelligence.payment_entity_resolution import resolve_payment_entities
+from app.services.forensic.qr_inspector import inspect_qr_codes
 from app.services.forensic.typography.baseline_laser import run_baseline_laser_audit
 from app.services.forensic.typography.cielab_patch import (
     run_cielab_patch_and_sharpness_audit,
@@ -39,9 +42,10 @@ def analyze_screenshot(
     is_whatsapp_simulated: bool = False
 ) -> ForensicAnalysisReport:
     """
-    Master 4-Layer Forensic Investigation Pipeline Orchestrator.
-    Executes physical signal forensics, geometric typographic audit, metadata & protocol rules,
-    and cross-layer spatial IoU synergy correlation.
+    Four-stage screenshot review pipeline.
+    Runs image residual cues, text-like component geometry, metadata rules,
+    QR decoding, and heuristic triage scoring. It does not OCR visible text,
+    classify authenticity, or verify payment status.
     """
     # 1. Cryptographic SHA-256 Hash & Timestamp
     sha256_hash = hashlib.sha256(image_bytes).hexdigest()
@@ -55,7 +59,7 @@ def analyze_screenshot(
 
     h, w = img_bgr.shape[:2]
 
-    # 3. Layer 3 Initial: Metadata, Container Chunks & WhatsApp Re-compression Fingerprinting
+    # 3. Layer 3 Initial: Metadata, container chunks, and weak image-profile cues
     metadata_info = inspect_image_metadata(image_bytes, filename)
     is_whatsapp, channel_name = check_whatsapp_recompression(
         image_format=metadata_info["format"],
@@ -66,10 +70,12 @@ def analyze_screenshot(
     )
     viewport_name, is_cropped, viewport_details = check_viewport_geometry(w, h)
     has_c2pa, c2pa_status, c2pa_details = inspect_c2pa_provenance(image_bytes)
+    qr_details = inspect_qr_codes(img_bgr)
+    payment_entity_resolution = resolve_payment_entities(qr_details)
 
     # 4. Layer 1: Pixel & Frequency Signal Forensics
     ela_score, ela_b64, ela_blocks, ela_boxes, ela_details = run_ela_analysis(
-        img_bgr, is_whatsapp=is_whatsapp
+        img_bgr, is_whatsapp=is_whatsapp, source_format=metadata_info["format"]
     )
     noise_score, noise_b64, noise_boxes, noise_details = run_wavelet_noise_analysis(
         img_bgr
@@ -101,8 +107,29 @@ def analyze_screenshot(
         }
     )
 
-    # 5. Layer 2: Typographic Geometry & OCR Forensic Audit
+    # AI-origin indicators are independent evidence only. Generic pixel cues
+    # below are not used to infer whether an image was AI-generated.
+    ai_origin_result = inspect_ai_origin_signals(
+        image_bytes,
+        metadata_info,
+        c2pa_present=has_c2pa,
+        c2pa_status=c2pa_status,
+        generic_pixel_cue_count=len(l1_boxes),
+    )
+
+    # 5. Layer 2: Text-like component geometry (no OCR recognition)
     tokens = extract_text_tokens(img_bgr, use_neural=False)
+    tokens_before_qr_exclusion = len(tokens)
+    qr_regions = qr_details.get("regions", [])
+    if qr_regions:
+        def inside_qr(token):
+            cx, cy = token.center_x, token.center_y
+            return any(
+                region["x"] - 4 <= cx <= region["x"] + region["width"] + 4
+                and region["y"] - 4 <= cy <= region["y"] + region["height"] + 4
+                for region in qr_regions
+            )
+        tokens = [token for token in tokens if not inside_qr(token)]
     drift_score, max_drift_px, lasers, baseline_boxes, baseline_details = run_baseline_laser_audit(
         tokens, img_width=w, img_height=h
     )
@@ -125,7 +152,10 @@ def analyze_screenshot(
         details={
             "baseline": baseline_details,
             "patch_sharpness": patch_details,
-            "tokens_extracted": len(tokens)
+            "tokens_extracted": len(tokens),
+            "tokens_in_qr_regions_excluded": tokens_before_qr_exclusion - len(tokens),
+            "ocr_mode": "OFFLINE_COMPONENTS_ONLY",
+            "ocr_note": "Offline mode identifies text-like image components but does not recognize their text. Pixel-based transaction text rules are unavailable in this mode.",
         }
     )
 
@@ -142,8 +172,6 @@ def analyze_screenshot(
         l3_score += 65.0
     if utr_valid is False:
         l3_score += 35.0
-    if is_cropped:
-        l3_score += 25.0
     software_sig = metadata_info.get("software")
     if software_sig:
         l3_score += 45.0
@@ -169,18 +197,20 @@ def analyze_screenshot(
             "metadata": metadata_info,
             "viewport": viewport_details,
             "rules": rule_details,
-            "c2pa": c2pa_details
+            "c2pa": c2pa_details,
+            "qr_inspection": qr_details,
+            "payment_entity_resolution": payment_entity_resolution,
         }
     )
 
-    # 7. Layer 4: Semantic / VLM Telemetry
+    # 7. Layer 4: Semantic model is not deployed; carry rule-context only.
     layer4_result = Layer4SemanticResult(
         vlm_used=False,
         vlm_provider=None,
         semantic_inconsistency=clock_paradox,
         layer_score=l3_score * 0.5,
-        findings=[f"Detected clock: {sb_clock}", f"Detected receipt time: {rc_time}"] if sb_clock else [],
-        details={"heuristic_mode": "Strict Deterministic Evaluation"}
+        findings=[f"Supplied clock value: {sb_clock}", f"Supplied time value: {rc_time}"] if sb_clock else [],
+        details={"heuristic_mode": "RULE_BASED_NO_VLM", "text_recognition": "NOT_RUN"}
     )
 
     # 8. Layer 4: Ensemble Calibration & Cross-Layer Spatial IoU Synergy
@@ -192,9 +222,10 @@ def analyze_screenshot(
         is_whatsapp=is_whatsapp
     )
 
-    # 9. Encode Original Image as base64 PNG for frontend viewer
-    _, orig_png = cv2.imencode('.png', img_bgr)
-    orig_b64 = f"data:image/png;base64,{base64.b64encode(orig_png.tobytes()).decode('utf-8')}"
+    # 9. Send lossless WebP viewer assets to reduce the report payload. The
+    # original uploaded bytes above remain the source for all forensic checks.
+    _, orig_webp = cv2.imencode('.webp', img_bgr, [cv2.IMWRITE_WEBP_QUALITY, 101])
+    orig_b64 = f"data:image/webp;base64,{base64.b64encode(orig_webp.tobytes()).decode('utf-8')}"
 
     return ForensicAnalysisReport(
         file_sha256=sha256_hash,
@@ -210,6 +241,7 @@ def analyze_screenshot(
         layer2=layer2_result,
         layer3=layer3_result,
         layer4=layer4_result,
+        ai_origin=ai_origin_result,
         synergy=synergy,
         findings=findings,
         all_bounding_boxes=all_boxes,

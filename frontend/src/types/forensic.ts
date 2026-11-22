@@ -79,6 +79,27 @@ export interface Layer4SemanticResult {
   details: Record<string, any>;
 }
 
+export type AIOriginSignalStatus =
+  | "DETECTED"
+  | "NOT_DETECTED"
+  | "UNVERIFIED"
+  | "NOT_CHECKED"
+  | "NOT_AVAILABLE";
+
+export interface AIOriginSignal {
+  id: string;
+  label: string;
+  status: AIOriginSignalStatus;
+  evidence: string;
+  limitation: string;
+}
+
+export interface AIOriginSignals {
+  classifier_available: boolean;
+  summary: string;
+  signals: AIOriginSignal[];
+}
+
 export interface CrossLayerSynergy {
   synergy_multiplier_applied: boolean;
   multiplier_factor: number;
@@ -104,17 +125,18 @@ export interface ForensicAnalysisReport {
   image_width: number;
   image_height: number;
   overall_tamper_score: number;
-  confidence_score: number;
+  confidence_score: number | null;
   verdict:
-    | "AUTHENTIC_VERIFIED"
-    | "SUSPICIOUS_ANOMALIES"
-    | "MANIPULATED_FORGERY"
+    | "INCONCLUSIVE"
+    | "REVIEW_REQUIRED"
+    | "CORROBORATED_ANOMALIES"
     | string;
   channel_detected: string;
   layer1: Layer1SignalResult;
   layer2: Layer2GeometryResult;
   layer3: Layer3MetadataResult;
   layer4: Layer4SemanticResult;
+  ai_origin: AIOriginSignals;
   synergy: CrossLayerSynergy;
   findings: ForensicFinding[];
   all_bounding_boxes: BoundingBox[];

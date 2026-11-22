@@ -13,17 +13,18 @@ if str(ROOT_DIR) not in sys.path:
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
 from app.api.endpoints import router as api_router
+from app.api.response_endpoints import router as response_api_router
 from app.core.config import settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure golden demo samples are generated
+    # Startup: ensure synthetic demo fixtures are available
     try:
         if os.getenv("VERCEL"):
             yield
@@ -38,7 +39,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.VERSION,
-    description="Multi-Layer Digital Screenshot Verification & Tamper Forensics Platform",
+    description="Multi-layer screenshot forensic review using heuristic image cues",
     lifespan=lifespan
 )
 
@@ -58,18 +59,7 @@ app.mount("/samples", StaticFiles(directory=str(settings.SAMPLES_DIR)), name="sa
 
 # Mount API router
 app.include_router(api_router, prefix="/api")
-
-@app.get("/")
-def root():
-    if frontend_dist.exists():
-        return FileResponse(frontend_dist / "index.html")
-    return {
-        "platform": settings.APP_NAME,
-        "version": settings.VERSION,
-        "docs_url": "/docs",
-        "api_base": "/api",
-        "status": "OPERATIONAL"
-    }
+app.include_router(response_api_router, prefix="/api")
 
 if __name__ == "__main__":
     import uvicorn
@@ -78,4 +68,20 @@ if __name__ == "__main__":
 # Serve the built Vite SPA from the same FastAPI origin in production.
 frontend_dist = ROOT_DIR / "frontend" / "dist"
 if frontend_dist.exists():
+    @app.get("/workbench", include_in_schema=False)
+    async def workbench_page():
+        return FileResponse(frontend_dist / "index.html")
+
+    @app.get("/evaluation", include_in_schema=False)
+    async def evaluation_page():
+        return FileResponse(frontend_dist / "index.html")
+
+    @app.get("/why-verisight", include_in_schema=False)
+    async def why_verisight_page():
+        return FileResponse(frontend_dist / "index.html")
+
+    @app.get("/response", include_in_schema=False)
+    async def response_page():
+        return FileResponse(frontend_dist / "index.html")
+
     app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
